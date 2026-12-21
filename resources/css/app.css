@@ -4,7 +4,122 @@
 @source '../../storage/framework/views/*.php';
 
 @theme {
-    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+    /* Default easing: fast start, soft landing. linear stays for constant motion only. */
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --default-transition-timing-function: var(--ease-out);
+    /* Floating layers only (mobile drawer, skip link). */
+    --shadow-pop: 0 1px 1px rgb(15 23 42 / 0.04), 0 2px 4px rgb(15 23 42 / 0.05), 0 6px 12px rgb(15 23 42 / 0.06), 0 12px 24px rgb(15 23 42 / 0.08);
+}
+
+[x-cloak] {
+    display: none !important;
+}
+
+@layer base {
+    /* Columns of amounts and weights line up digit for digit. */
+    body {
+        font-variant-numeric: tabular-nums;
+    }
+
+    h1,
+    h2,
+    h3 {
+        text-wrap: balance;
+    }
+
+    p {
+        text-wrap: pretty;
+    }
+
+    /* One visible keyboard focus style for every control; mouse clicks stay quiet. */
+    :focus-visible {
+        outline: 2px solid var(--color-amber-500);
+        outline-offset: 2px;
+    }
+
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+        outline-offset: 0;
+        border-color: var(--color-amber-500);
+    }
+}
+
+@layer components {
+    /* Filled buttons: press in place (never moves), faint top highlight. Size and colour come from utilities. */
+    .btn {
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15);
+        transition-property: background-color, color, scale, opacity;
+        transition-duration: 150ms;
+        transition-timing-function: var(--ease-out);
+    }
+
+    .btn:active:not(:disabled) {
+        scale: 0.97;
+    }
+
+    .btn:disabled,
+    .btn[aria-disabled='true'] {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    /* Wide tables: scroll sideways inside the card, keep the first column in view. */
+    .table-scroll {
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+    }
+
+    .table-scroll tr > :first-child {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background-color: var(--color-white);
+    }
+
+    .table-scroll thead tr > :first-child,
+    .table-scroll tr.bg-slate-50 > :first-child,
+    .table-scroll tr.hover\:bg-slate-50:hover > :first-child {
+        background-color: var(--color-slate-50);
+    }
+
+    /* Right-edge fade that disappears at the end. A scroll timeline only runs
+       when the table overflows, so tables that fit get no fade. */
+    @supports (animation-timeline: scroll()) {
+        .table-scroll {
+            mask-image: linear-gradient(to left, transparent, #000 var(--table-scroll-fade));
+            animation: table-scroll-fade linear both;
+            animation-timeline: scroll(self inline);
+        }
+    }
+}
+
+@property --table-scroll-fade {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@keyframes table-scroll-fade {
+    from,
+    90% {
+        --table-scroll-fade: 32px;
+    }
+    to {
+        --table-scroll-fade: 0px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }
 
 @media print {
@@ -13,5 +128,35 @@
     }
     body {
         background: #fff !important;
+    }
+    .table-scroll {
+        overflow: visible;
+        mask-image: none;
+        animation: none;
+    }
+    .table-scroll tr > :first-child {
+        position: static;
+    }
+    main {
+        padding: 0 !important;
+    }
+    /* The printed page is the card: no border, radius, shadow or screen width cap. */
+    .print-sheet {
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        max-width: none !important;
+    }
+    tr,
+    .label-sheet > * {
+        break-inside: avoid;
+    }
+    thead {
+        display: table-header-group;
+    }
+    .label-sheet {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 4mm !important;
     }
 }

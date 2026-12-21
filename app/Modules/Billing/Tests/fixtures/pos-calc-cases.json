@@ -1,0 +1,110 @@
+[
+    {
+        "name": "todo.txt example: 10g at 10,000/g, fixed making, stone charge, 3% GST",
+        "items": [{"gross_weight": 10, "stone_weight": 0, "metal_rate": 10000, "making_charge_type": "fixed", "making_charge_rate": 10000, "stone_charge": 5000, "gst_rate": 3}],
+        "options": {},
+        "expected": {"subtotal": 115000, "cgst_amount": 1725, "sgst_amount": 1725, "igst_amount": 0, "round_off": 0, "grand_total": 118450, "items": [{"net_weight": 10, "taxable_value": 115000, "line_total": 118450}]}
+    },
+    {
+        "name": "per-gram making, wastage %, hallmark; odd-paise CGST/SGST split",
+        "items": [{"gross_weight": 10.5, "stone_weight": 0.5, "metal_rate": 7200, "making_charge_type": "per_gram", "making_charge_rate": 600, "wastage_pct": 2, "hallmark_charge": 45, "gst_rate": 3}],
+        "options": {"gst_type": "intra"},
+        "expected": {"subtotal": 79485, "cgst_amount": 1192.28, "sgst_amount": 1192.27, "igst_amount": 0, "round_off": 0.45, "grand_total": 81870, "items": [{"net_weight": 10, "wastage_weight": 0.2, "wastage_value": 1440, "making_charge_amount": 6000, "gst_amount": 2384.55, "line_total": 81869.55}]}
+    },
+    {
+        "name": "percentage making with explicit net weight override, inter-state IGST",
+        "items": [{"gross_weight": 12, "stone_weight": 1, "net_weight": 10.5, "metal_rate": 6000, "making_charge_type": "percentage", "making_charge_rate": 12, "gst_rate": 3}],
+        "options": {"gst_type": "inter"},
+        "expected": {"subtotal": 70560, "cgst_amount": 0, "sgst_amount": 0, "igst_amount": 2116.8, "round_off": 0.2, "grand_total": 72677, "items": [{"net_weight": 10.5, "metal_value": 63000, "making_charge_amount": 7560}]}
+    },
+    {
+        "name": "cleared form fields arrive as empty strings and count as zero",
+        "items": [{"gross_weight": "10", "stone_weight": "", "net_weight": "", "metal_rate": "7000", "making_charge_type": "per_gram", "making_charge_rate": "", "wastage_pct": "", "stone_charge": "", "diamond_charge": "", "hallmark_charge": "", "other_charge": "", "discount": "", "gst_rate": ""}],
+        "options": {"discount_amount": "", "old_gold_deduction": ""},
+        "expected": {"subtotal": 70000, "cgst_amount": 0, "sgst_amount": 0, "round_off": 0, "grand_total": 70000, "items": [{"net_weight": 10, "gst_rate": 0, "line_total": 70000}]}
+    },
+    {
+        "name": "stone weight above gross weight gives zero net weight",
+        "items": [{"gross_weight": 2, "stone_weight": 3, "metal_rate": 5000, "making_charge_type": "per_gram", "making_charge_rate": 100, "gst_rate": 3}],
+        "options": {},
+        "expected": {"subtotal": 0, "grand_total": 0, "items": [{"net_weight": 0, "line_total": 0}]}
+    },
+    {
+        "name": "item discount above its value clamps taxable value at zero",
+        "items": [{"gross_weight": 1, "metal_rate": 1000, "making_charge_type": "fixed", "making_charge_rate": 0, "discount": 5000, "gst_rate": 3}],
+        "options": {},
+        "expected": {"subtotal": 0, "grand_total": 0, "items": [{"taxable_value": 0, "line_total": 0}]}
+    },
+    {
+        "name": "invoice discount scales GST proportionally",
+        "items": [
+            {"gross_weight": 10, "metal_rate": 7000, "making_charge_type": "fixed", "making_charge_rate": 0, "gst_rate": 3},
+            {"gross_weight": 5, "metal_rate": 1000, "making_charge_type": "fixed", "making_charge_rate": 0, "gst_rate": 3}
+        ],
+        "options": {"discount_amount": 7500},
+        "expected": {"subtotal": 75000, "discount_amount": 7500, "cgst_amount": 1012.5, "sgst_amount": 1012.5, "round_off": 0, "grand_total": 69525}
+    },
+    {
+        "name": "invoice discount above subtotal zeroes the bill",
+        "items": [{"gross_weight": 1, "metal_rate": 1000, "making_charge_type": "fixed", "making_charge_rate": 0, "gst_rate": 3}],
+        "options": {"discount_amount": 2000},
+        "expected": {"subtotal": 1000, "cgst_amount": 0, "sgst_amount": 0, "grand_total": 0}
+    },
+    {
+        "name": "rounding: nearest rupee rounds half away from zero",
+        "items": [{"gross_weight": 1, "metal_rate": 1002.5, "making_charge_type": "fixed", "making_charge_rate": 0, "gst_rate": 0}],
+        "options": {"rounding_mode": "nearest_rupee"},
+        "expected": {"round_off": 0.5, "grand_total": 1003}
+    },
+    {
+        "name": "rounding: nearest 5",
+        "items": [{"gross_weight": 1, "metal_rate": 1002.5, "making_charge_type": "fixed", "making_charge_rate": 0, "gst_rate": 0}],
+        "options": {"rounding_mode": "nearest_5"},
+        "expected": {"round_off": 2.5, "grand_total": 1005}
+    },
+    {
+        "name": "rounding: nearest 10",
+        "items": [{"gross_weight": 1, "metal_rate": 1002.5, "making_charge_type": "fixed", "making_charge_rate": 0, "gst_rate": 0}],
+        "options": {"rounding_mode": "nearest_10"},
+        "expected": {"round_off": -2.5, "grand_total": 1000}
+    },
+    {
+        "name": "rounding: none keeps paise",
+        "items": [{"gross_weight": 1, "metal_rate": 1002.5, "making_charge_type": "fixed", "making_charge_rate": 0, "gst_rate": 0}],
+        "options": {"rounding_mode": "none"},
+        "expected": {"round_off": 0, "grand_total": 1002.5}
+    },
+    {
+        "name": "decimal half rounding: 1.005 rounds to 1.01 (binary float would give 1.00)",
+        "items": [{"gross_weight": 1, "metal_rate": 1.005, "making_charge_type": "fixed", "making_charge_rate": 0, "gst_rate": 0}],
+        "options": {"rounding_mode": "none"},
+        "expected": {"grand_total": 1.01, "items": [{"metal_value": 1.01}]}
+    },
+    {
+        "name": "decimal half rounding: 2.675 rounds to 2.68",
+        "items": [{"gross_weight": 1, "metal_rate": 2.675, "making_charge_type": "fixed", "making_charge_rate": 0, "gst_rate": 0}],
+        "options": {"rounding_mode": "none"},
+        "expected": {"grand_total": 2.68, "items": [{"metal_value": 2.68}]}
+    },
+    {
+        "name": "old gold, advance and scheme adjustments above the total clamp at zero",
+        "items": [{"gross_weight": 1, "metal_rate": 1000, "making_charge_type": "fixed", "making_charge_rate": 0, "gst_rate": 0}],
+        "options": {"old_gold_deduction": 600, "advance_adjusted": 300, "scheme_adjusted": 500},
+        "expected": {"old_gold_deduction": 600, "advance_adjusted": 300, "scheme_adjusted": 500, "grand_total": 0}
+    },
+    {
+        "name": "mixed GST rates across lines",
+        "items": [
+            {"gross_weight": 1, "metal_rate": 10000, "making_charge_type": "fixed", "making_charge_rate": 0, "gst_rate": 3},
+            {"gross_weight": 1, "metal_rate": 1000, "making_charge_type": "fixed", "making_charge_rate": 0, "gst_rate": 5}
+        ],
+        "options": {},
+        "expected": {"subtotal": 11000, "cgst_amount": 175, "sgst_amount": 175, "grand_total": 11350}
+    },
+    {
+        "name": "explicit wastage weight overrides wastage %",
+        "items": [{"gross_weight": 10, "metal_rate": 7000, "wastage_pct": 5, "wastage_weight": 0.3, "making_charge_type": "per_gram", "making_charge_rate": 0, "gst_rate": 0}],
+        "options": {},
+        "expected": {"subtotal": 72100, "grand_total": 72100, "items": [{"wastage_weight": 0.3, "wastage_value": 2100}]}
+    }
+]

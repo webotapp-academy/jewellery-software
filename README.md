@@ -74,6 +74,35 @@
 
 ---
 
+## 🧱 Code Layout
+
+Each business area is a module in `app/Modules/<Area>`. Everything about an area is inside its folder:
+
+```
+app/Modules/Billing/
+├── Actions/                 one class per write (CheckoutInvoice, CancelInvoice, …), run in a transaction
+├── Http/Controllers/        thin controllers
+├── Http/Requests/           validation
+├── Models/                  Invoice, InvoiceItem, SalesReturn, …
+├── Support/                 shared logic for the module (InvoicePricer, JewelleryPriceCalculator, …)
+├── database/migrations/     migrations that touch only this module's tables
+├── resources/views/         view('billing::pos'), view('billing::invoice')
+├── resources/js/            POS scripts, imported by resources/js/app.js
+├── Tests/                   Feature, Unit and js tests for the module
+├── routes.php               loaded behind sign-in
+└── BillingServiceProvider.php
+```
+
+Modules: **Core** (users, branches, settings, permissions, audit log, approvals, sign-in, layout and form components), Admin, Billing, Crm, Dashboard, Finance, Inventory, OldGold, Purchases, Rates, Schemes, Settings and Workshop.
+
+- `Core\ModuleServiceProvider` loads each module's routes, views, migrations and morph-map aliases. Providers are listed in `bootstrap/providers.php`.
+- A new module needs a folder and a provider that extends `ModuleServiceProvider` with its `$viewNamespace` and model aliases, plus one line in `bootstrap/providers.php`.
+- Every model needs a morph-map alias: the audit log and approvals store the alias, not the class name.
+- `database/migrations` keeps Laravel's own tables, the baseline schema and migrations that span modules; `database/seeders` keeps the demo data.
+- `tests/` keeps tests that cover the whole app (navigation, accessibility, end-to-end flows).
+
+---
+
 ## 🚀 Quick Setup & Installation
 
 ### Prerequisites
@@ -143,7 +172,8 @@ All demo accounts use the default password: `password`
 Run the automated test suite covering authentication, pricing engine, GST math, and route security:
 
 ```bash
-php artisan test
+php artisan test   # PHP: tests/ and app/Modules/*/Tests
+npm test           # JS: app/Modules/*/Tests/js
 ```
 
 ---

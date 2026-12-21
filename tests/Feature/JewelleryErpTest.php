@@ -2,12 +2,26 @@
 
 namespace Tests\Feature;
 
-use App\Models\Branch;
-use App\Models\Customer;
-use App\Models\InventoryItem;
-use App\Models\User;
-use App\Services\JewelleryPriceCalculator;
+use App\Modules\Billing\Support\JewelleryPriceCalculator;
+use App\Modules\Core\Models\Branch;
+use App\Modules\Core\Models\Setting;
+use App\Modules\Core\Models\User;
+use App\Modules\Crm\Models\Customer;
+use App\Modules\Inventory\Models\DiamondStone;
+use App\Modules\Inventory\Models\HallmarkRecord;
+use App\Modules\Inventory\Models\InventoryItem;
+use App\Modules\Inventory\Models\Product;
+use App\Modules\OldGold\Models\OldGoldPurchase;
+use App\Modules\Purchases\Models\PurchaseInvoice;
+use App\Modules\Purchases\Models\Supplier;
+use App\Modules\Rates\Models\MetalRate;
+use App\Modules\Schemes\Models\GoldScheme;
+use App\Modules\Workshop\Models\CustomOrder;
+use App\Modules\Workshop\Models\ManufacturingOrder;
+use App\Modules\Workshop\Models\RepairJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class JewelleryErpTest extends TestCase
@@ -22,7 +36,7 @@ class JewelleryErpTest extends TestCase
 
     public function test_jewellery_price_calculator_matches_example_and_gst_rules(): void
     {
-        $calc = new JewelleryPriceCalculator();
+        $calc = new JewelleryPriceCalculator;
 
         // Example from todo.txt: 10g @ ₹10,000/g + ₹10,000 making + ₹5,000 stone = ₹1,15,000 + 3% GST = ₹1,18,450
         $res = $calc->calculateInvoice([[
@@ -43,7 +57,7 @@ class JewelleryErpTest extends TestCase
 
     public function test_old_gold_valuation_calculator(): void
     {
-        $calc = new JewelleryPriceCalculator();
+        $calc = new JewelleryPriceCalculator;
         $res = $calc->calculateOldGold([
             'gross_weight' => 10.5,
             'stone_weight' => 0.5,
@@ -104,7 +118,7 @@ class JewelleryErpTest extends TestCase
             'customer_id' => $customer->id,
             'invoice_type' => 'sale',
             'gst_type' => 'intra',
-            'payment_method' => 'upi',
+            'payment_method' => 'cash',
             'paid_amount' => 100000,
             'items' => [[
                 'inventory_item_id' => $item->id,
@@ -179,8 +193,13 @@ class JewelleryErpTest extends TestCase
         $admin = User::where('email', 'admin@jewelerp.in')->firstOrFail();
         $this->actingAs($admin);
 
-        $response = $this->post(route('rates.sync'));
-        $response->assertRedirect();
+        Http::preventStrayRequests();
+        Http::fake(['*' => Http::response([], 500)]);
+
+        $before = MetalRate::latestRate('Gold', '24K');
+
+        $this->post(route('rates.sync'))->assertRedirect()->assertSessionHasErrors('api');
+        $this->assertEqualsWithDelta($before, MetalRate::latestRate('Gold', '24K'), 0.001);
     }
 
     public function test_rate_deletion(): void
@@ -188,7 +207,7 @@ class JewelleryErpTest extends TestCase
         $admin = User::where('email', 'admin@jewelerp.in')->firstOrFail();
         $this->actingAs($admin);
 
-        $rate = \App\Models\MetalRate::firstOrFail();
+        $rate = MetalRate::firstOrFail();
         $rateId = $rate->id;
 
         $response = $this->delete(route('rates.destroy', $rate));
@@ -201,12 +220,23 @@ class JewelleryErpTest extends TestCase
         $admin = User::where('email', 'admin@jewelerp.in')->firstOrFail();
         $this->actingAs($admin);
 
-        $product = \App\Models\Product::firstOrFail();
-        $prodId = $product->id;
+        // A product that still has stock pieces keeps its history.
+        $product = Product::firstOrFail();
+        $this->delete(route('products.destroy', $product))->assertRedirect()->assertSessionHasErrors('delete');
+        $this->assertDatabaseHas('products', ['id' => $product->id]);
 
-        $response = $this->delete(route('products.destroy', $product));
-        $response->assertRedirect();
-        $this->assertDatabaseMissing('products', ['id' => $prodId]);
+        $unused = Product::create([
+            'sku' => 'SKU-DEL-1',
+            'name' => 'Unused',
+            'category_id' => $product->category_id,
+            'product_type' => 'Ring',
+            'metal_type' => 'Gold',
+            'purity' => '22K',
+            'making_charge_type' => 'per_gram',
+            'making_charge_value' => 0,
+        ]);
+        $this->delete(route('products.destroy', $unused))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('products', ['id' => $unused->id]);
     }
 
     public function test_inventory_item_deletion(): void
@@ -214,7 +244,7 @@ class JewelleryErpTest extends TestCase
         $admin = User::where('email', 'admin@jewelerp.in')->firstOrFail();
         $this->actingAs($admin);
 
-        $item = \App\Models\InventoryItem::firstOrFail();
+        $item = InventoryItem::firstOrFail();
         $itemId = $item->id;
 
         $response = $this->delete(route('inventory.destroy', $item));
@@ -227,8 +257,8 @@ class JewelleryErpTest extends TestCase
         $admin = User::where('email', 'admin@jewelerp.in')->firstOrFail();
         $this->actingAs($admin);
 
-        $product = \App\Models\Product::firstOrFail();
-        $branch = \App\Models\Branch::firstOrFail();
+        $product = Product::firstOrFail();
+        $branch = Branch::firstOrFail();
 
         $response = $this->post(route('inventory.store'), [
             'product_id' => $product->id,
@@ -268,7 +298,7 @@ class JewelleryErpTest extends TestCase
         ]);
 
         $postRes->assertRedirect();
-        $this->assertEquals('Royal Heritage Jewellers', \App\Models\Setting::get('business_name'));
+        $this->assertEquals('Royal Heritage Jewellers', Setting::get('business_name'));
 
         $dashRes = $this->get('/');
         $dashRes->assertSee('Royal Heritage Jewellers');
@@ -306,7 +336,7 @@ class JewelleryErpTest extends TestCase
 
         // Delete Old Gold Purchase
         $branch = Branch::firstOrFail();
-        $og = \App\Models\OldGoldPurchase::create([
+        $og = OldGoldPurchase::create([
             'receipt_no' => 'OG-DEL-1',
             'branch_id' => $branch->id,
             'item_description' => 'Scrap Gold Ring',
@@ -325,7 +355,7 @@ class JewelleryErpTest extends TestCase
         $this->assertDatabaseMissing('old_gold_purchases', ['id' => $og->id]);
 
         // Delete Gold Scheme
-        $scheme = \App\Models\GoldScheme::create([
+        $scheme = GoldScheme::create([
             'scheme_no' => 'SCH-DEL-1',
             'branch_id' => $branch->id,
             'customer_id' => Customer::first()->id,
@@ -342,7 +372,7 @@ class JewelleryErpTest extends TestCase
         $this->assertDatabaseMissing('gold_schemes', ['id' => $scheme->id]);
 
         // Delete Diamond Stone
-        $stone = \App\Models\DiamondStone::create([
+        $stone = DiamondStone::create([
             'stone_code' => 'STN-TEST-1',
             'stone_type' => 'Diamond',
             'carat_weight' => 0.5,
@@ -355,7 +385,7 @@ class JewelleryErpTest extends TestCase
 
         // Delete Hallmark Record
         $item = InventoryItem::first();
-        $hallmark = \App\Models\HallmarkRecord::create([
+        $hallmark = HallmarkRecord::create([
             'inventory_item_id' => $item->id,
             'center_name' => 'Test Center',
             'dispatch_date' => now(),
@@ -365,12 +395,12 @@ class JewelleryErpTest extends TestCase
         $this->assertDatabaseMissing('hallmark_records', ['id' => $hallmark->id]);
 
         // Delete Supplier and Purchase Invoice
-        $supplier = \App\Models\Supplier::create([
+        $supplier = Supplier::create([
             'name' => 'Delete Me Supplier',
             'code' => 'SUP-TEST-1',
             'category' => 'gold_supplier',
         ]);
-        $pi = \App\Models\PurchaseInvoice::create([
+        $pi = PurchaseInvoice::create([
             'bill_no' => 'PUR-TEST-1',
             'supplier_id' => $supplier->id,
             'branch_id' => $branch->id,
@@ -388,7 +418,7 @@ class JewelleryErpTest extends TestCase
         $this->assertDatabaseMissing('suppliers', ['id' => $supplier->id]);
 
         // Delete Workshop Orders
-        $mfg = \App\Models\ManufacturingOrder::create([
+        $mfg = ManufacturingOrder::create([
             'job_no' => 'MFG-TEST-1',
             'branch_id' => $branch->id,
             'design_name' => 'Kada',
@@ -401,7 +431,7 @@ class JewelleryErpTest extends TestCase
         $this->delete(route('workshop.mfg.destroy', $mfg))->assertRedirect();
         $this->assertDatabaseMissing('manufacturing_orders', ['id' => $mfg->id]);
 
-        $custom = \App\Models\CustomOrder::create([
+        $custom = CustomOrder::create([
             'order_no' => 'ORD-TEST-1',
             'branch_id' => $branch->id,
             'customer_id' => Customer::first()->id,
@@ -410,12 +440,12 @@ class JewelleryErpTest extends TestCase
             'purity' => '22K',
             'estimated_weight' => 30.0,
             'estimated_amount' => 240000,
-            'status' => 'in_production',
+            'status' => 'pending_approval',
         ]);
         $this->delete(route('workshop.custom.destroy', $custom))->assertRedirect();
         $this->assertDatabaseMissing('custom_orders', ['id' => $custom->id]);
 
-        $repair = \App\Models\RepairJob::create([
+        $repair = RepairJob::create([
             'job_no' => 'REP-TEST-1',
             'branch_id' => $branch->id,
             'customer_id' => Customer::first()->id,
@@ -432,7 +462,7 @@ class JewelleryErpTest extends TestCase
             'branch_id' => $branch->id,
             'name' => 'Temporary Staff',
             'email' => 'tempstaff@test.com',
-            'password' => \Illuminate\Support\Facades\Hash::make('secret'),
+            'password' => Hash::make('secret'),
             'role' => 'salesperson',
             'employee_code' => 'EMP-999',
         ]);
@@ -445,14 +475,19 @@ class JewelleryErpTest extends TestCase
         $admin = User::where('email', 'admin@jewelerp.in')->firstOrFail();
         $this->actingAs($admin);
 
-        $response = $this->post(route('rates.sync'), ['city' => 'guwahati']);
-        $response->assertRedirect();
+        Http::preventStrayRequests();
+        Http::fake([
+            'groww.in/gold-rates/*' => Http::response('<script id="__NEXT_DATA__" type="application/json">'.json_encode(['props' => ['pageProps' => ['goldRateData' => ['physicalGoldRate' => ['guwahati' => ['price' => ['TWENTY_FOUR' => 13000, 'TWENTY_TWO' => 11917.1, 'EIGHTEEN' => 9750]]]]]]]).'</script>'),
+            '*' => Http::response([], 500),
+        ]);
 
-        $gold24 = \App\Models\MetalRate::latestRate('Gold', '24K');
-        $this->assertGreaterThan(12000, $gold24);
+        $before = MetalRate::latestRate('Gold', '24K');
 
-        $silver = \App\Models\MetalRate::latestRate('Silver', '999');
-        $this->assertGreaterThan(150, $silver);
+        $this->post(route('rates.sync'), ['city' => 'guwahati'])->assertRedirect()->assertSessionHas('info');
+
+        // A jump of more than 10% over the last approved rate is held for approval, not published.
+        $this->assertEqualsWithDelta($before, MetalRate::latestRate('Gold', '24K'), 0.001);
+        $this->assertDatabaseHas('metal_rates', ['metal_type' => 'Gold', 'purity' => '24K', 'status' => 'pending', 'rate_per_gram' => 13000]);
     }
 
     public function test_crm_birthday_and_anniversary_campaign_timing_windows(): void
@@ -500,4 +535,3 @@ class JewelleryErpTest extends TestCase
         $directRes->assertRedirect();
     }
 }
-

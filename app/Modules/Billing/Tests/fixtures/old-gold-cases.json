@@ -1,0 +1,37 @@
+[
+    {
+        "name": "22K at 91.6% with 2% deduction and 1% melting loss",
+        "input": {"gross_weight": 10.5, "stone_weight": 0.5, "purity_pct": 91.6, "deduction_pct": 2, "melting_loss_pct": 1, "applied_rate": 8000},
+        "expected": {"net_weight": 10, "fine_gold_weight": 9.16, "effective_weight": 8.885, "valuation_amount": 71080}
+    },
+    {
+        "name": "missing percentages fall back to the server defaults (91.6 / 2 / 1)",
+        "input": {"gross_weight": 10, "applied_rate": 1000},
+        "expected": {"purity_pct": 91.6, "deduction_pct": 2, "melting_loss_pct": 1, "fine_gold_weight": 9.16, "effective_weight": 8.885, "valuation_amount": 8885}
+    },
+    {
+        "name": "cleared fields arrive as empty strings and count as zero, not as defaults",
+        "input": {"gross_weight": "10", "stone_weight": "", "purity_pct": "", "deduction_pct": "", "melting_loss_pct": "", "applied_rate": "7000"},
+        "expected": {"net_weight": 10, "purity_pct": 0, "fine_gold_weight": 0, "valuation_amount": 0}
+    },
+    {
+        "name": "stone weight above gross weight gives zero, never a negative valuation",
+        "input": {"gross_weight": 2, "stone_weight": 3, "purity_pct": 91.6, "applied_rate": 8000},
+        "expected": {"net_weight": 0, "fine_gold_weight": 0, "valuation_amount": 0}
+    },
+    {
+        "name": "purity above 100% is capped at 100",
+        "input": {"gross_weight": 10, "purity_pct": 120, "deduction_pct": 0, "melting_loss_pct": 0, "applied_rate": 7000},
+        "expected": {"purity_pct": 100, "fine_gold_weight": 10, "valuation_amount": 70000}
+    },
+    {
+        "name": "deduction capped at 50% and melting loss at 25%",
+        "input": {"gross_weight": 10, "purity_pct": 100, "deduction_pct": 80, "melting_loss_pct": 30, "applied_rate": 1000},
+        "expected": {"deduction_pct": 50, "melting_loss_pct": 25, "effective_weight": 2.5, "valuation_amount": 2500}
+    },
+    {
+        "name": "weights round to 3 decimals half away from zero (1.2345 g becomes 1.235 g)",
+        "input": {"gross_weight": 1.2345, "stone_weight": 0, "purity_pct": 100, "deduction_pct": 0, "melting_loss_pct": 0, "applied_rate": 1000},
+        "expected": {"net_weight": 1.235, "fine_gold_weight": 1.235, "effective_weight": 1.235, "valuation_amount": 1235}
+    }
+]

@@ -2,38 +2,38 @@
 
 namespace Database\Seeders;
 
-use App\Models\ApprovalRequest;
-use App\Models\Branch;
-use App\Models\Category;
-use App\Models\Consumable;
-use App\Models\Counter;
-use App\Models\Customer;
-use App\Models\CustomOrder;
-use App\Models\DiamondRateConfig;
-use App\Models\DiamondStone;
-use App\Models\Expense;
-use App\Models\FinancialAccount;
-use App\Models\GoldScheme;
-use App\Models\HallmarkRecord;
-use App\Models\InventoryItem;
-use App\Models\Invoice;
-use App\Models\InvoiceItem;
-use App\Models\InvoicePayment;
-use App\Models\ManufacturingOrder;
-use App\Models\MarketingCampaign;
-use App\Models\MetalRate;
-use App\Models\OldGoldPurchase;
-use App\Models\Product;
-use App\Models\PurchaseInvoice;
-use App\Models\PurchaseOrder;
-use App\Models\RepairJob;
-use App\Models\RolePermission;
-use App\Models\SchemeInstallment;
-use App\Models\StockMovement;
-use App\Models\Subcategory;
-use App\Models\Supplier;
-use App\Models\User;
-use App\Models\Voucher;
+use App\Modules\Billing\Models\Invoice;
+use App\Modules\Billing\Models\InvoiceItem;
+use App\Modules\Billing\Models\InvoicePayment;
+use App\Modules\Core\Models\ApprovalRequest;
+use App\Modules\Core\Models\Branch;
+use App\Modules\Core\Models\Counter;
+use App\Modules\Core\Models\RolePermission;
+use App\Modules\Core\Models\User;
+use App\Modules\Crm\Models\Customer;
+use App\Modules\Crm\Models\MarketingCampaign;
+use App\Modules\Finance\Models\Expense;
+use App\Modules\Finance\Models\FinancialAccount;
+use App\Modules\Finance\Models\Voucher;
+use App\Modules\Inventory\Models\Category;
+use App\Modules\Inventory\Models\Consumable;
+use App\Modules\Inventory\Models\DiamondStone;
+use App\Modules\Inventory\Models\HallmarkRecord;
+use App\Modules\Inventory\Models\InventoryItem;
+use App\Modules\Inventory\Models\Product;
+use App\Modules\Inventory\Models\StockMovement;
+use App\Modules\Inventory\Models\Subcategory;
+use App\Modules\OldGold\Models\OldGoldPurchase;
+use App\Modules\Purchases\Models\PurchaseInvoice;
+use App\Modules\Purchases\Models\PurchaseOrder;
+use App\Modules\Purchases\Models\Supplier;
+use App\Modules\Rates\Models\DiamondRateConfig;
+use App\Modules\Rates\Models\MetalRate;
+use App\Modules\Schemes\Models\GoldScheme;
+use App\Modules\Schemes\Models\SchemeInstallment;
+use App\Modules\Workshop\Models\CustomOrder;
+use App\Modules\Workshop\Models\ManufacturingOrder;
+use App\Modules\Workshop\Models\RepairJob;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -187,7 +187,7 @@ class DatabaseSeeder extends Seeder
         $catRing = Category::create(['name' => 'Rings', 'code' => 'RNG', 'default_making_charge_type' => 'per_gram', 'default_making_charge_value' => 650, 'default_wastage_pct' => 2.0, 'gst_rate' => 3.0]);
         $catNeck = Category::create(['name' => 'Necklaces', 'code' => 'NCK', 'default_making_charge_type' => 'percentage', 'default_making_charge_value' => 12.0, 'default_wastage_pct' => 3.0, 'gst_rate' => 3.0]);
         $catBang = Category::create(['name' => 'Bangles', 'code' => 'BNG', 'default_making_charge_type' => 'per_gram', 'default_making_charge_value' => 550, 'default_wastage_pct' => 2.5, 'gst_rate' => 3.0]);
-        $catEar  = Category::create(['name' => 'Earrings', 'code' => 'EAR', 'default_making_charge_type' => 'per_gram', 'default_making_charge_value' => 700, 'default_wastage_pct' => 2.0, 'gst_rate' => 3.0]);
+        $catEar = Category::create(['name' => 'Earrings', 'code' => 'EAR', 'default_making_charge_type' => 'per_gram', 'default_making_charge_value' => 700, 'default_wastage_pct' => 2.0, 'gst_rate' => 3.0]);
         $catCoin = Category::create(['name' => 'Coins & Bars', 'code' => 'COIN', 'default_making_charge_type' => 'fixed', 'default_making_charge_value' => 250, 'default_wastage_pct' => 0, 'gst_rate' => 3.0]);
 
         Subcategory::create(['category_id' => $catRing->id, 'name' => 'Solitaire Rings']);
@@ -249,8 +249,8 @@ class DatabaseSeeder extends Seeder
 
             $net = round($gross - $stoneWt, 3);
             $item = InventoryItem::create([
-                'item_code' => 'JW-' . str_pad($idx + 1, 5, '0', STR_PAD_LEFT),
-                'barcode' => '8901000' . str_pad($idx + 1, 5, '0', STR_PAD_LEFT),
+                'item_code' => 'JW-'.str_pad($idx + 1, 5, '0', STR_PAD_LEFT),
+                'barcode' => '8901000'.str_pad($idx + 1, 5, '0', STR_PAD_LEFT),
                 'product_id' => $prod->id,
                 'branch_id' => $idx === 4 ? $bandra->id : $hq->id,
                 'counter_id' => $metal === 'Silver' ? $cSilver->id : ($diaWt > 0 ? $cDia->id : ($idx === 4 ? $cBandra->id : $cGold->id)),
@@ -454,7 +454,7 @@ class DatabaseSeeder extends Seeder
                 'due_date' => now()->subMonths(3 - $i)->startOfMonth(),
                 'paid_date' => $paid ? now()->subMonths(3 - $i)->startOfMonth() : null,
                 'method' => $paid ? 'upi' : null,
-                'receipt_no' => $paid ? 'SCH-RCP-' . $i : null,
+                'receipt_no' => $paid ? 'SCH-RCP-'.$i : null,
                 'status' => $paid ? 'paid' : 'pending',
             ]);
         }
@@ -546,6 +546,7 @@ class DatabaseSeeder extends Seeder
             'amount' => 77456,
             'voucher_date' => now(),
             'narration' => 'Sales receipt for INV-2026-0001 via UPI',
+            'balance_applied' => true,
             'created_by' => $cashier->id,
         ]);
 
@@ -568,7 +569,7 @@ class DatabaseSeeder extends Seeder
             'occasion' => 'dhanteras',
             'target_group' => 'vip',
             'message' => 'Flat 25% off on making charges this Dhanteras! Book your 22K BIS HUID jewellery today.',
-            'status' => 'sent',
+            'status' => 'logged',
             'sent_count' => 148,
         ]);
 
