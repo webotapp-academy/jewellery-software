@@ -34,6 +34,9 @@
     <span class="font-semibold">{{ $payment ? 'Advance receipt ' . $payment->receipt_no : 'Order confirmation' }} · Thermal 80mm</span>
     <div class="flex gap-2">
         <button onclick="window.print()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-4 py-1.5 rounded-lg">🖨️ Print (Ctrl+P)</button>
+        @if($editUrl ?? null)
+            <a href="{{ $editUrl }}" class="bg-white/10 hover:bg-white/20 px-4 py-1.5 rounded-lg font-semibold">✏️ Edit receipt</a>
+        @endif
         <a href="{{ $backUrl }}" id="back" class="bg-white/10 hover:bg-white/20 px-4 py-1.5 rounded-lg font-semibold">← Order (F2)</a>
     </div>
 </div>

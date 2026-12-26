@@ -401,16 +401,7 @@ class CustomOrderController extends Controller
     {
         $order = CustomOrder::with(['customer', 'payments', 'invoice', 'karigar', 'metalMoves.karigar', 'samples.karigar'])->findOrFail($order);
 
-        // Old metal advance: today's 24K / 999 rates for metal other than the order's
-        $branchId = $order->branch_id ?? Branch::main()?->id;
-        $pureRates = [
-            'Gold' => round((float) MetalRate::latestRate('Gold', '24K', $branchId)),
-            'Silver' => round((float) MetalRate::latestRate('Silver', '999', $branchId)),
-        ];
-        // Rate per gram of the order's purity: the rate fixed at ordering; delivery-day-rate orders
-        // (or no rate given) use today's rate for that purity
-        $todayRate = round((float) MetalRate::latestRate($order->metal_type, $order->purity, $branchId)) ?: round($pureRates[$order->metal_type] * $order->orderPurityPct() / 100);
-        $orderRate = (float) $order->locked_rate > 0 && !$order->rateOnDelivery() ? round((float) $order->locked_rate, 2) : $todayRate;
+        [$pureRates, $orderRate, $todayRate] = self::advanceRates($order);
 
         return view('orders.show', [
             'order' => $order,
@@ -448,6 +439,95 @@ class CustomOrderController extends Controller
 
         return redirect($this->route('receipt', ['order' => $order->id, 'payment' => $payment->id, 'autoprint' => 1]))
             ->with('success', "₹{$payment->amount} received on {$order->order_no}.");
+    }
+
+    /** Rates for the old metal form: [pure rates by metal, rate / g of the order's purity, today's rate for it]. */
+    private static function advanceRates(CustomOrder $order): array
+    {
+        // Old metal advance: today's 24K / 999 rates for metal other than the order's
+        $branchId = $order->branch_id ?? Branch::main()?->id;
+        $pureRates = [
+            'Gold' => round((float) MetalRate::latestRate('Gold', '24K', $branchId)),
+            'Silver' => round((float) MetalRate::latestRate('Silver', '999', $branchId)),
+        ];
+        // Rate per gram of the order's purity: the rate fixed at ordering; delivery-day-rate orders
+        // (or no rate given) use today's rate for that purity
+        $todayRate = round((float) MetalRate::latestRate($order->metal_type, $order->purity, $branchId)) ?: round($pureRates[$order->metal_type] * $order->orderPurityPct() / 100);
+        $orderRate = (float) $order->locked_rate > 0 && !$order->rateOnDelivery() ? round((float) $order->locked_rate, 2) : $todayRate;
+
+        return [$pureRates, $orderRate, $todayRate];
+    }
+
+    /** Correct an advance receipt (open orders only: after delivery the advance is part of the final bill). */
+    public function editPayment(int $order, int $payment)
+    {
+        $order = CustomOrder::with(['customer', 'payments'])->findOrFail($order);
+        abort_unless($order->isOpen(), 422, 'This order is closed.');
+        $payment = $order->payments()->findOrFail($payment);
+
+        [$pureRates, $orderRate] = self::advanceRates($order);
+        $num = fn ($v) => (float) $v > 0 ? (float) $v : null;
+        $isOld = $payment->isOldMetal();
+
+        return view('orders.payment_edit', [
+            'order' => $order,
+            'payment' => $payment,
+            'methods' => self::METHODS,
+            'form' => [
+                'method' => old('method', $payment->method),
+                'amount' => $num(old('amount', $payment->amount)),
+                'om' => [
+                    'metal' => old('om_metal', $isOld ? $payment->metal_type : $order->metal_type),
+                    'weight' => $num(old('om_weight', $payment->gross_weight)),
+                    'purity' => $num(old('om_purity', $payment->purity_pct)),
+                    'calc' => $num(old('om_calc', $isOld ? ($payment->calc_pct ?: 100) : $order->orderPurityPct())),
+                    'rate' => $num(old('om_rate', $isOld ? $payment->metal_rate : $orderRate)),
+                ],
+                'order' => ['metal' => $order->metal_type, 'purity' => $order->purity, 'touch' => $order->orderPurityPct(), 'rate' => $orderRate],
+                'pure' => $pureRates,
+            ],
+        ]);
+    }
+
+    public function updatePayment(int $order, int $payment, Request $request)
+    {
+        $data = $request->validate([
+            'amount' => 'required_unless:method,old_metal|nullable|numeric|min:0.01',
+            'method' => ['required', Rule::in(array_keys(self::METHODS))],
+            'reference' => 'nullable|string|max:60',
+            'paid_on' => 'required|date_format:Y-m-d|before_or_equal:today',
+        ] + self::OLD_METAL_RULES, self::OLD_METAL_MESSAGES + [
+            'amount.required_unless' => 'Enter the amount received.',
+            'paid_on.before_or_equal' => 'The date received cannot be in the future.',
+        ]);
+        $old = self::oldMetal($data);
+        if ($old && $old['amount'] < 1) {
+            return back()->withInput()->withErrors(['om_weight' => 'The old metal value is too small.']);
+        }
+
+        [$order, $payment] = DB::transaction(function () use ($order, $payment, $data, $old) {
+            // Locked so a delivery bill can't be made from the old amount at the same moment
+            $order = CustomOrder::lockForUpdate()->findOrFail($order);
+            abort_unless($order->isOpen(), 422, 'This order is closed.');
+            $payment = $order->payments()->findOrFail($payment);
+            $before = $payment->amount . ' ' . $payment->method . ' ' . $payment->paid_at->format('d-m-Y');
+
+            $metal = array_fill_keys(['metal_type', 'gross_weight', 'purity_pct', 'calc_pct', 'fine_weight', 'metal_rate'], null);
+            $payment->update(array_intersect_key($old ?? $metal, $metal) + [
+                'amount' => round($old ? $old['amount'] : (float) $data['amount'], 2),
+                'method' => $data['method'],
+                'reference' => $data['reference'] ?? null,
+                'paid_at' => $payment->paid_at->copy()->setDateFrom(\Illuminate\Support\Carbon::parse($data['paid_on'])),
+            ]);
+            $order->update(['advance_paid' => round((float) $order->payments()->sum('amount'), 2)]);
+            AuditService::log('CustomOrder', 'edit_advance', "Advance receipt {$payment->receipt_no} of {$order->order_no} changed: {$before} → {$payment->amount} {$payment->method} " . $payment->paid_at->format('d-m-Y'), $order);
+
+            return [$order, $payment];
+        });
+
+        return redirect($request->boolean('print')
+            ? $this->route('receipt', ['order' => $order->id, 'payment' => $payment->id, 'autoprint' => 1])
+            : $this->route('show', $order->id))->with('success', "Receipt {$payment->receipt_no} updated.");
     }
 
     public function status(int $order, Request $request)
@@ -503,6 +583,7 @@ class CustomOrderController extends Controller
             'methods' => self::METHODS,
             'autoprint' => $request->boolean('autoprint'),
             'backUrl' => $this->route('show', $order->id),
+            'editUrl' => $payment && $order->isOpen() ? $this->route('payments.edit', ['order' => $order->id, 'payment' => $payment->id]) : null,
         ]);
     }
 

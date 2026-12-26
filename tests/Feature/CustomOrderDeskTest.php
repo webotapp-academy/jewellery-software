@@ -163,6 +163,51 @@ class CustomOrderDeskTest extends TestCase
         $this->deliver($order, 'gst', ['method' => 'old_metal'])->assertSessionHasErrors('method');
     }
 
+    public function test_advance_receipt_can_be_edited(): void
+    {
+        $order = $this->book();
+        $p = $order->payments->first();
+        $edit = route('orders.payments.edit', [$order->id, $p->id]);
+        $save = route('orders.payments.update', [$order->id, $p->id]);
+        $this->get(route('orders.show', $order->id))->assertSee($edit, false);
+        $this->get(route('orders.receipt', [$order->id, 'payment' => $p->id]))->assertSee($edit, false);
+        $this->get($edit)->assertOk()->assertSee($p->receipt_no)->assertSee('"amount":20000', false);
+
+        // Amount, mode, date and reference; the receipt number stays
+        $day = now()->subDays(3)->toDateString();
+        $this->put($save, ['amount' => 25000, 'method' => 'cash', 'reference' => 'Slip 9', 'paid_on' => $day, 'print' => 1])
+            ->assertRedirect(route('orders.receipt', ['order' => $order->id, 'payment' => $p->id, 'autoprint' => 1]));
+        $new = $p->fresh();
+        $this->assertSame([$p->receipt_no, 'cash', 'Slip 9', $day], [$new->receipt_no, $new->method, $new->reference, $new->paid_at->toDateString()]);
+        $this->assertSame($p->paid_at->format('H:i:s'), $new->paid_at->format('H:i:s'));
+        $this->assertEquals(25000, (float) $order->fresh()->advance_paid);
+        $this->assertEquals(50000, $order->fresh()->pendingAmount());
+
+        // To old metal (value worked out on the server), and back to cash
+        $this->put($save, ['method' => 'old_metal', 'paid_on' => $day, 'om_metal' => 'Gold', 'om_weight' => 10])->assertSessionHasErrors('om_purity');
+        $this->put($save, ['method' => 'old_metal', 'paid_on' => $day, 'om_metal' => 'Gold', 'om_weight' => 10, 'om_purity' => 67, 'om_calc' => 91.6, 'om_rate' => 7000])
+            ->assertRedirect(route('orders.show', $order->id));
+        $this->assertEquals(51198, $order->fresh()->advanceTotal());
+        $this->get($edit)->assertOk()->assertSee('"purity":67', false)->assertSee('"calc":91.6', false);
+        $this->put($save, ['amount' => 30000, 'method' => 'upi', 'paid_on' => $day])->assertSessionHasNoErrors();
+        $this->assertNull($p->fresh()->gross_weight);
+        $this->assertEquals(30000, (float) $order->fresh()->advance_paid);
+
+        // Bad values, and a receipt of another order
+        $this->put($save, ['amount' => 0, 'method' => 'upi', 'paid_on' => $day])->assertSessionHasErrors('amount');
+        $this->put($save, ['amount' => 5, 'method' => 'upi', 'paid_on' => now()->addDay()->toDateString()])->assertSessionHasErrors('paid_on');
+        $other = $this->book();
+        $this->put(route('orders.payments.update', [$other->id, $p->id]), ['amount' => 5, 'method' => 'upi', 'paid_on' => $day])->assertNotFound();
+        $this->get(route('nongst.orders.payments.edit', [$order->id, $p->id]))->assertRedirect(); // Private Books needs its own login
+
+        // After delivery the advance is in the final bill: no more editing
+        $this->deliver($order, 'gst', ['paid_amount' => 47250])->assertSessionHasNoErrors();
+        $this->get(route('orders.show', $order->id))->assertOk()->assertDontSee($edit, false);
+        $this->get($edit)->assertStatus(422);
+        $this->put($save, ['amount' => 5, 'method' => 'upi', 'paid_on' => $day])->assertStatus(422);
+        $this->assertEquals(30000, (float) $p->fresh()->amount);
+    }
+
     public function test_more_advance_gets_its_own_receipt(): void
     {
         $order = $this->book();

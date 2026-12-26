@@ -178,7 +178,7 @@
                             <td>{{ $methods[$p->method] ?? $p->method }}{{ $p->reference ? ' · ' . $p->reference : '' }}
                                 @if($p->isOldMetal())<div class="text-[11px] text-amber-800">{{ $p->oldMetalLine() }}</div>@endif</td>
                             <td class="text-right font-semibold">₹{{ $inr($p->amount, 2) }}</td>
-                            <td class="text-right"><a href="{{ route($rp . 'receipt', [$order->id, 'payment' => $p->id]) }}" class="text-indigo-600 hover:underline text-xs">🖨️ Reprint</a></td>
+                            <td class="text-right whitespace-nowrap">@if($order->isOpen())<a href="{{ route($rp . 'payments.edit', [$order->id, $p->id]) }}" class="text-amber-700 hover:underline text-xs mr-2">✏️ Edit</a>@endif<a href="{{ route($rp . 'receipt', [$order->id, 'payment' => $p->id]) }}" class="text-indigo-600 hover:underline text-xs">🖨️ Reprint</a></td>
                         </tr>
                     @empty
                         <tr><td colspan="5" class="py-3 text-slate-500">No advance received yet.</td></tr>
