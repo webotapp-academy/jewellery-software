@@ -208,6 +208,29 @@ class CustomOrderDeskTest extends TestCase
         $this->assertEquals(30000, (float) $p->fresh()->amount);
     }
 
+    public function test_advance_receipt_can_be_deleted(): void
+    {
+        $order = $this->book();
+        $this->post(route('orders.pay', $order->id), ['amount' => 5000, 'method' => 'cash'])->assertRedirect();
+        [$first, $second] = $order->fresh()->payments->sortBy('id')->values()->all();
+        $this->get(route('orders.show', $order->id))->assertSee("Delete advance receipt {$second->receipt_no}");
+
+        $other = $this->book();
+        $this->delete(route('orders.payments.destroy', [$other->id, $second->id]))->assertNotFound();
+        $this->delete(route('orders.payments.destroy', [$order->id, $second->id]))->assertRedirect(route('orders.show', $order->id));
+        $this->assertNull($second->fresh());
+        $this->assertNotNull($first->fresh());
+        $this->assertEquals(20000, (float) $order->fresh()->advance_paid);
+        $this->assertEquals(55000, $order->fresh()->pendingAmount());
+        $this->assertTrue(\App\Models\ActivityLog::where('action', 'delete_advance')->exists());
+
+        // In the final bill after delivery: can't be removed any more
+        $this->deliver($order, 'gst', ['paid_amount' => 57250])->assertSessionHasNoErrors();
+        $this->get(route('orders.show', $order->id))->assertDontSee('Delete advance receipt');
+        $this->delete(route('orders.payments.destroy', [$order->id, $first->id]))->assertStatus(422);
+        $this->assertNotNull($first->fresh());
+    }
+
     public function test_more_advance_gets_its_own_receipt(): void
     {
         $order = $this->book();

@@ -530,6 +530,25 @@ class CustomOrderController extends Controller
             : $this->route('show', $order->id))->with('success', "Receipt {$payment->receipt_no} updated.");
     }
 
+    /** Remove an advance receipt entered by mistake (open orders only); the details stay in the activity log. */
+    public function destroyPayment(int $order, int $payment)
+    {
+        [$order, $no] = DB::transaction(function () use ($order, $payment) {
+            $order = CustomOrder::lockForUpdate()->findOrFail($order);
+            abort_unless($order->isOpen(), 422, 'This order is closed.');
+            $payment = $order->payments()->findOrFail($payment);
+            $details = trim("{$payment->amount} {$payment->method} " . $payment->paid_at->format('d-m-Y') . " {$payment->reference} " . $payment->oldMetalLine());
+
+            $payment->delete();
+            $order->update(['advance_paid' => round((float) $order->payments()->sum('amount'), 2)]);
+            AuditService::log('CustomOrder', 'delete_advance', "Advance receipt {$payment->receipt_no} of {$order->order_no} deleted: {$details}", $order);
+
+            return [$order, $payment->receipt_no];
+        });
+
+        return redirect($this->route('show', $order->id))->with('success', "Receipt {$no} deleted.");
+    }
+
     public function status(int $order, Request $request)
     {
         $order = CustomOrder::findOrFail($order);

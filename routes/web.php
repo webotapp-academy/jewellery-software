@@ -117,6 +117,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
     Route::post('/orders/{order}/pay', [CustomOrderController::class, 'pay'])->whereNumber('order')->name('orders.pay');
     Route::get('/orders/{order}/payments/{payment}/edit', [CustomOrderController::class, 'editPayment'])->whereNumber(['order', 'payment'])->name('orders.payments.edit');
     Route::put('/orders/{order}/payments/{payment}', [CustomOrderController::class, 'updatePayment'])->whereNumber(['order', 'payment'])->name('orders.payments.update');
+    Route::delete('/orders/{order}/payments/{payment}', [CustomOrderController::class, 'destroyPayment'])->whereNumber(['order', 'payment'])->name('orders.payments.destroy');
     Route::post('/orders/{order}/status', [CustomOrderController::class, 'status'])->whereNumber('order')->name('orders.status');
     Route::post('/orders/{order}/fix-rate', [CustomOrderController::class, 'fixRate'])->whereNumber('order')->name('orders.fixrate');
     Route::post('/orders/{order}/photos', [CustomOrderController::class, 'addPhotos'])->whereNumber('order')->name('orders.photos');
@@ -254,6 +255,7 @@ Route::prefix('nongst')->name('nongst.')->group(function () {
         Route::post('/orders/{order}/pay', [CustomOrderController::class, 'pay'])->whereNumber('order')->name('orders.pay');
         Route::get('/orders/{order}/payments/{payment}/edit', [CustomOrderController::class, 'editPayment'])->whereNumber(['order', 'payment'])->name('orders.payments.edit');
         Route::put('/orders/{order}/payments/{payment}', [CustomOrderController::class, 'updatePayment'])->whereNumber(['order', 'payment'])->name('orders.payments.update');
+        Route::delete('/orders/{order}/payments/{payment}', [CustomOrderController::class, 'destroyPayment'])->whereNumber(['order', 'payment'])->name('orders.payments.destroy');
         Route::post('/orders/{order}/status', [CustomOrderController::class, 'status'])->whereNumber('order')->name('orders.status');
         Route::post('/orders/{order}/fix-rate', [CustomOrderController::class, 'fixRate'])->whereNumber('order')->name('orders.fixrate');
         Route::post('/orders/{order}/photos', [CustomOrderController::class, 'addPhotos'])->whereNumber('order')->name('orders.photos');
