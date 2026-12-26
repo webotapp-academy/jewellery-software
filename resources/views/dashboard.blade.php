@@ -4,6 +4,24 @@
 
 @section('content')
 <div class="space-y-6">
+    <!-- Main tasks: one click to the daily counters -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        @foreach([
+            ['route' => 'quick.index', 'icon' => 'task-fastbill.png', 'title' => 'Fast Bill', 'sub' => 'Gold / Silver billing · F9 to print', 'ring' => 'hover:border-emerald-400'],
+            ['route' => 'bullion.index', 'icon' => 'task-bullion.png', 'title' => 'Bullion', 'sub' => 'Gold & silver buy, sell & deliver', 'ring' => 'hover:border-blue-400'],
+            ['route' => 'schemes.index', 'icon' => 'task-scheme.png', 'title' => 'Scheme', 'sub' => 'Scan card · collect · print receipt', 'ring' => 'hover:border-violet-400'],
+            ['route' => 'orders.index', 'icon' => 'task-order.png', 'title' => 'Custom Orders', 'sub' => 'Design, photos, advance · bill at delivery', 'ring' => 'hover:border-orange-400'],
+        ] as $task)
+            <a href="{{ route($task['route']) }}" class="flex items-center gap-4 bg-white rounded-2xl border-2 border-slate-200 {{ $task['ring'] }} p-4 shadow-sm hover:shadow-md transition">
+                <img src="{{ asset('icons/' . $task['icon']) }}" alt="" class="w-14 h-14">
+                <div>
+                    <div class="text-lg font-extrabold text-slate-900">{{ $task['title'] }}</div>
+                    <div class="text-xs text-slate-500">{{ $task['sub'] }}</div>
+                </div>
+            </a>
+        @endforeach
+    </div>
+
     <!-- Branch Filter -->
     <div class="flex flex-wrap items-center justify-between gap-3">
         <form method="GET" class="flex items-center gap-2">
@@ -138,7 +156,7 @@
                         @forelse($recentInvoices as $inv)
                             <tr class="hover:bg-slate-50">
                                 <td class="px-3 py-2 font-medium"><a href="{{ route('pos.invoice', $inv) }}" class="text-amber-700 hover:underline">{{ $inv->invoice_no }}</a></td>
-                                <td class="px-3 py-2">{{ $inv->customer->name ?? 'Walk-in' }}</td>
+                                <td class="px-3 py-2">{{ $inv->customer->name ?? ($inv->customer_name ?: 'Walk-in') }}</td>
                                 <td class="px-3 py-2 text-slate-500">{{ $inv->branch->code ?? '' }}</td>
                                 <td class="px-3 py-2 text-right font-semibold">₹{{ number_format($inv->grand_total, 2) }}</td>
                                 <td class="px-3 py-2 text-center">

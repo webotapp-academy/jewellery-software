@@ -22,6 +22,7 @@ use App\Models\InvoicePayment;
 use App\Models\ManufacturingOrder;
 use App\Models\MarketingCampaign;
 use App\Models\MetalRate;
+use App\Models\NonGstAccount;
 use App\Models\OldGoldPurchase;
 use App\Models\Product;
 use App\Models\PurchaseInvoice;
@@ -152,6 +153,14 @@ class DatabaseSeeder extends Seeder
         ] as $role => $perms) {
             RolePermission::create(['role' => $role, 'permissions' => $perms]);
         }
+
+        // Separate login for the private non-GST panel (/nongst). Change it after first sign-in
+        // or reset any time with: php artisan nongst:password owner
+        NonGstAccount::create([
+            'name' => 'Owner',
+            'username' => 'owner',
+            'password' => env('NONGST_PASSWORD') ?: 'Private@2026',
+        ]);
 
         // 3. Metal Rates (7-day history + today)
         $baseGold24 = 7850;
@@ -526,6 +535,13 @@ class DatabaseSeeder extends Seeder
             'purity' => '22K',
             'metal_weight' => 100.000,
             'making_amount' => 25000,
+            'supplier_bill_no' => 'GS/2026/114',
+            'item_name' => 'Gold 22K bar',
+            'hsn' => '7108',
+            'taxable_value' => 745000,
+            'gst_rate' => 3,
+            'cgst_amount' => 11175,
+            'sgst_amount' => 11175,
             'gst_amount' => 22350,
             'total_amount' => 767350,
             'paid_amount' => 500000,

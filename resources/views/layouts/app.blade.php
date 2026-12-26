@@ -12,9 +12,13 @@
     <!-- Sidebar -->
     <aside class="no-print w-64 bg-slate-900 text-slate-200 flex-shrink-0 flex flex-col border-r border-slate-800">
         <div class="px-5 py-4 border-b border-slate-800 flex items-center gap-3">
-            <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-400 to-yellow-600 flex items-center justify-center text-slate-950 font-bold text-lg shadow">
-                ✦
-            </div>
+            @if($businessLogo)
+                <img src="{{ $businessLogo }}" alt="" class="w-10 h-10 rounded-lg bg-white object-contain p-0.5 shadow">
+            @else
+                <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-400 to-yellow-600 flex items-center justify-center text-slate-950 font-bold text-lg shadow">
+                    ✦
+                </div>
+            @endif
             <div>
                 <div class="font-bold text-white tracking-tight truncate max-w-[150px]" title="{{ $businessName }}">{{ $businessName }}</div>
                 <div class="text-[11px] text-amber-400/90 uppercase tracking-wider truncate max-w-[150px]" title="{{ $businessTagline }}">{{ $businessTagline }}</div>
@@ -34,6 +38,9 @@
 
             <div>
                 <div class="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Billing & Exchange</div>
+                <a href="{{ route('quick.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('quick.*') ? 'bg-amber-500/15 text-amber-300 font-medium' : 'hover:bg-slate-800/70' }}">
+                    <span>⚡</span> Fast Billing
+                </a>
                 <a href="{{ route('pos.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('pos.index') ? 'bg-amber-500/15 text-amber-300 font-medium' : 'hover:bg-slate-800/70' }}">
                     <span>🧾</span> Jewellery POS
                 </a>
@@ -42,6 +49,9 @@
                 </a>
                 <a href="{{ route('old_gold.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('old_gold.*') ? 'bg-amber-500/15 text-amber-300 font-medium' : 'hover:bg-slate-800/70' }}">
                     <span>⚖️</span> Old Gold Exchange
+                </a>
+                <a href="{{ route('bullion.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('bullion.*') ? 'bg-amber-500/15 text-amber-300 font-medium' : 'hover:bg-slate-800/70' }}">
+                    <span>🥇</span> Bullion Desk
                 </a>
             </div>
 
@@ -69,6 +79,9 @@
                 <a href="{{ route('schemes.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('schemes.*') ? 'bg-amber-500/15 text-amber-300 font-medium' : 'hover:bg-slate-800/70' }}">
                     <span>🏦</span> Gold Savings Schemes
                 </a>
+                <a href="{{ route('orders.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('orders.*') ? 'bg-amber-500/15 text-amber-300 font-medium' : 'hover:bg-slate-800/70' }}">
+                    <span>💍</span> Custom Design Orders
+                </a>
                 <a href="{{ route('workshop.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('workshop.*') ? 'bg-amber-500/15 text-amber-300 font-medium' : 'hover:bg-slate-800/70' }}">
                     <span>🛠️</span> Karigar, Custom & Repair
                 </a>
@@ -79,8 +92,11 @@
 
             <div>
                 <div class="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Finance & Admin</div>
-                <a href="{{ route('finance.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('finance.*') ? 'bg-amber-500/15 text-amber-300 font-medium' : 'hover:bg-slate-800/70' }}">
+                <a href="{{ route('finance.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('finance.index') ? 'bg-amber-500/15 text-amber-300 font-medium' : 'hover:bg-slate-800/70' }}">
                     <span>📒</span> Accounts & Finance
+                </a>
+                <a href="{{ route('finance.gst') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('finance.gst') ? 'bg-amber-500/15 text-amber-300 font-medium' : 'hover:bg-slate-800/70' }}">
+                    <span>🧾</span> GST Filing
                 </a>
                 <a href="{{ route('admin.staff') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('admin.staff') ? 'bg-amber-500/15 text-amber-300 font-medium' : 'hover:bg-slate-800/70' }}">
                     <span>🪪</span> Staff & Attendance
@@ -97,13 +113,16 @@
                 <a href="{{ route('settings.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('settings.*') ? 'bg-amber-500/15 text-amber-300 font-medium' : 'hover:bg-slate-800/70' }}">
                     <span>⚙️</span> Showroom Settings
                 </a>
+                <a href="{{ route('profile.edit') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('profile.*') ? 'bg-amber-500/15 text-amber-300 font-medium' : 'hover:bg-slate-800/70' }}">
+                    <span>👤</span> My Profile
+                </a>
             </div>
         </nav>
 
-        <div class="p-4 border-t border-slate-800 text-xs text-slate-400">
-            <div class="font-medium text-slate-200">{{ auth()->user()->name }}</div>
+        <a href="{{ route('profile.edit') }}" title="My Profile" class="block p-4 border-t border-slate-800 text-xs text-slate-400 hover:bg-slate-800/70">
+            <div class="font-medium text-slate-200">👤 {{ auth()->user()->name }}</div>
             <div class="capitalize">{{ auth()->user()->role }} · {{ auth()->user()->branch->code ?? 'HQ' }}</div>
-        </div>
+        </a>
     </aside>
 
     <!-- Main Content -->
@@ -120,7 +139,8 @@
                     <span class="text-amber-300">|</span>
                     <span>Silver: ₹{{ number_format(\App\Models\MetalRate::latestRate('Silver', '999'), 0) }}/g</span>
                 </div>
-                <a href="{{ route('pos.index') }}" class="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-1.5 rounded-lg font-medium transition">+ New Bill</a>
+                <a href="{{ route('quick.index') }}" class="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-1.5 rounded-lg font-medium transition">⚡ Fast Bill</a>
+                <a href="{{ route('profile.edit') }}" class="text-slate-600 hover:text-slate-900 font-semibold px-2 py-1 whitespace-nowrap">👤 My Profile</a>
                 <form action="{{ route('logout') }}" method="POST">
                     @csrf
                     <button type="submit" class="text-slate-500 hover:text-slate-800 font-medium px-2 py-1">Logout</button>
@@ -134,6 +154,12 @@
                 <div class="mb-3 bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-2.5 rounded-lg text-sm flex justify-between">
                     <span>{{ session('success') }}</span>
                 </div>
+            @endif
+            @if(session('info'))
+                <div class="mb-3 bg-sky-50 border border-sky-200 text-sky-800 px-4 py-2.5 rounded-lg text-sm">{{ session('info') }}</div>
+            @endif
+            @if(session('error'))
+                <div class="mb-3 bg-rose-50 border border-rose-200 text-rose-800 px-4 py-2.5 rounded-lg text-sm">{{ session('error') }}</div>
             @endif
             @if($errors->any())
                 <div class="mb-3 bg-rose-50 border border-rose-200 text-rose-800 px-4 py-2.5 rounded-lg text-sm">
@@ -153,6 +179,15 @@
     </div>
 </div>
 @stack('scripts')
+<script>
+    // Ctrl+Alt+P opens the password-protected Private Books panel (no visible link for staff)
+    document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey && e.altKey && (e.key === 'p' || e.key === 'P')) {
+            e.preventDefault();
+            window.location.href = @json(route('nongst.dashboard'));
+        }
+    });
+</script>
 </body>
 </html>
 
